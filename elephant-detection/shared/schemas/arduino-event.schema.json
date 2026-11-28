@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "arduino-event Node 02",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "node_id",
+    "distance_cm",
+    "distance_valid",
+    "intrusion",
+    "uptime_ms",
+    "event_type"
+  ],
+  "properties": {
+    "node_id": {
+      "const": "node-02"
+    },
+    "distance_cm": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 2,
+      "maximum": 200
+    },
+    "distance_valid": {
+      "type": "boolean"
+    },
+    "intrusion": {
+      "type": "boolean"
+    },
+    "uptime_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "event_type": {
+      "enum": [
+        "intrusion_started",
+        "intrusion_cleared"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "distance_valid": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "distance_cm": {
+            "type": "number"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "distance_cm": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "intrusion_started"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "intrusion": {
+            "const": true
+          },
+          "distance_valid": {
+            "const": true
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "intrusion": {
+            "const": false
+          }
+        }
+      }
+    }
+  ]
+}
