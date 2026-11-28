@@ -73,6 +73,7 @@ def make_dashboard(con: sqlite3.Connection, *, now=None):
     now = now or datetime.now(timezone.utc)
     raw_nodes = con.execute("SELECT * FROM nodes ORDER BY node_id").fetchall()
     nodes = []
+    has_arduino = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='arduino_events'").fetchone() is not None
     for r in raw_nodes:
         last = datetime.fromisoformat(r["last_seen_utc"].replace("Z", "+00:00"))
         recent = timedelta(0) <= now - last < timedelta(seconds=90)
@@ -85,10 +86,23 @@ def make_dashboard(con: sqlite3.Connection, *, now=None):
             "pir": None if r["pir_motion"] is None else bool(r["pir_motion"]),
             "distanceCm": r["distance_cm"], "batteryPct": None, "rssiDbm": None,
         })
+        if r["node_id"] == "node-02":
+            for key, column in (("temperatureC", "temp"), ("latitude", "latitude"),
+                                ("longitude", "longitude"), ("gpsValid", "gps_valid"),
+                                ("distanceValid", "distance_valid")):
+                value = r[column] if column in r.keys() else None
+                nodes[-1][key] = bool(value) if key.endswith("Valid") and value is not None else value
+            nodes[-1]["intrusion"] = None if r["intrusion"] is None else bool(r["intrusion"])
     rows = con.execute("""
       SELECT event_id,node_id,event_type,received_at_utc,distance_cm,
              operator_acknowledged FROM events ORDER BY id DESC LIMIT 100
     """).fetchall()
+    if has_arduino:
+        arduino_rows = con.execute("""
+            SELECT 'arduino-event-' || id AS event_id,node_id,event_type,received_at_utc,
+                   distance_cm,operator_acknowledged FROM arduino_events ORDER BY id DESC LIMIT 100
+        """).fetchall()
+        rows = sorted([*rows, *arduino_rows], key=lambda r: r["received_at_utc"], reverse=True)[:100]
     events = []
     for r in rows:
         kind = r["event_type"]
@@ -101,6 +115,8 @@ def make_dashboard(con: sqlite3.Connection, *, now=None):
             "pir_motion_ended": "PIR movement condition ended.",
             "node_started": "Sensor node restarted or powered on.",
         }
+        if r["node_id"] == "node-02" and alert:
+            descriptions[kind] = "Ultrasonic proximity condition met. Species not identified."
         events.append({
             "id": r["event_id"], "nodeId": r["node_id"], "location": r["node_id"],
             "type": "alert" if alert else "motion" if motion else "system",
@@ -119,6 +135,11 @@ def make_dashboard(con: sqlite3.Connection, *, now=None):
         SELECT COUNT(*) FROM events WHERE event_type='intrusion_started'
           AND operator_acknowledged=0
     """).fetchone()[0]
+    if has_arduino:
+        open_alerts += con.execute("""
+            SELECT COUNT(*) FROM arduino_events WHERE event_type='intrusion_started'
+            AND operator_acknowledged=0
+        """).fetchone()[0]
     # Do not claim MQTT is online: this process cannot infer broker health from SQLite.
     return {
         "site": {"name": os.getenv("ELEPHANT_SITE_NAME", "Pilot Farm")},
@@ -185,6 +206,13 @@ async def acknowledge(request):
                 UPDATE events SET operator_acknowledged=1
                 WHERE event_id=? AND event_type='intrusion_started'
             """, (event_id,)).rowcount
+            if not updated and event_id.startswith("arduino-event-"):
+                suffix = event_id.removeprefix("arduino-event-")
+                if suffix.isascii() and suffix.isdigit() and len(suffix) <= 18 and con.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='arduino_events'"
+                ).fetchone():
+                    updated = con.execute("""UPDATE arduino_events SET operator_acknowledged=1
+                        WHERE id=? AND event_type='intrusion_started'""", (int(suffix),)).rowcount
         return web.json_response({"acknowledged": bool(updated), "event_id": event_id},
                                  status=200 if updated else 404)
     except sqlite3.Error as exc:
