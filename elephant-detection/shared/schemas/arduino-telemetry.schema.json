@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "arduino-telemetry Node 02",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "node_id",
+    "distance_cm",
+    "distance_valid",
+    "intrusion",
+    "uptime_ms",
+    "temp",
+    "gps_valid",
+    "latitude",
+    "longitude"
+  ],
+  "properties": {
+    "node_id": {
+      "const": "node-02"
+    },
+    "distance_cm": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 2,
+      "maximum": 200
+    },
+    "distance_valid": {
+      "type": "boolean"
+    },
+    "intrusion": {
+      "type": "boolean"
+    },
+    "uptime_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "temp": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": -40,
+      "maximum": 80
+    },
+    "gps_valid": {
+      "type": "boolean"
+    },
+    "latitude": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": -90,
+      "maximum": 90
+    },
+    "longitude": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": -180,
+      "maximum": 180
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "distance_valid": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "distance_cm": {
+            "type": "number"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "distance_cm": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gps_valid": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "latitude": {
+            "type": "null"
+          },
+          "longitude": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
+}
