@@ -91,8 +91,6 @@ float distanceCm = NAN;
 bool distanceValid = false;
 
 float temperatureC = NAN;
-float humidityPct = NAN;
-float pressureHpa = NAN;
 
 bool intrusion = false;
 uint8_t nearSamples = 0;
@@ -188,6 +186,9 @@ void publishEvent(const char* eventType) {
   payload += "\"distance_cm\":";
   payload += numberOrNull(distanceCm, 1);
   payload += ",";
+  payload += "\"distance_valid\":";
+  payload += distanceValid ? "true" : "false";
+  payload += ",";
   payload += "\"intrusion\":";
   payload += intrusion ? "true" : "false";
   payload += ",";
@@ -253,11 +254,8 @@ void initDHT22() {
 
 void readEnvironment() {
   temperatureC = dht.readTemperature();
-  humidityPct = dht.readHumidity();
-  // DHT22 does not measure atmospheric pressure.
-  pressureHpa = NAN;
 
-  if (!isfinite(temperatureC) || !isfinite(humidityPct)) {
+  if (!isfinite(temperatureC)) {
     Serial.println("WARNING: DHT22 read failed");
   }
 }
@@ -483,13 +481,7 @@ void publishTelemetry() {
   payload += numberOrNull(temperatureC, 2);
   payload += ",";
 
-  payload += "\"hum\":";
-  payload += numberOrNull(humidityPct, 2);
-  payload += ",";
 
-  payload += "\"press\":";
-  payload += numberOrNull(pressureHpa, 2);
-  payload += ",";
 
   payload += "\"gps_valid\":";
   payload += gpsValid ? "true" : "false";
