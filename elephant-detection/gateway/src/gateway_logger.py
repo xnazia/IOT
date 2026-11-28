@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import sqlite3
 from datetime import datetime, timezone
@@ -59,7 +60,27 @@ def connect_db(db_path: Path | str = DEFAULT_DB) -> sqlite3.Connection:
         pir_motion INTEGER,
         distance_cm REAL
     );
+    CREATE TABLE IF NOT EXISTS arduino_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        node_id TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        uptime_ms INTEGER NOT NULL,
+        distance_cm REAL,
+        distance_valid INTEGER NOT NULL,
+        intrusion INTEGER NOT NULL,
+        received_at_utc TEXT NOT NULL,
+        operator_acknowledged INTEGER NOT NULL DEFAULT 0,
+        original_json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS arduino_events_node_idx ON arduino_events(node_id,id);
     """)
+    columns = {row["name"] for row in con.execute("PRAGMA table_info(nodes)")}
+    with con:
+        for name, kind in (("temp", "REAL"), ("latitude", "REAL"),
+                           ("longitude", "REAL"), ("gps_valid", "INTEGER"),
+                           ("distance_valid", "INTEGER")):
+            if name not in columns:
+                con.execute(f"ALTER TABLE nodes ADD COLUMN {name} {kind}")
     return con
 
 
@@ -194,6 +215,83 @@ def _handle_telemetry(con: sqlite3.Connection, topic: str, payload: bytes) -> No
         """, (node_id, utc_now(), int(intrusion), int(pir), distance))
 
 
+def _arduino_number(value, low, high):
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and low <= value <= high and math.isfinite(value))
+
+
+def validate_arduino(data, topic, *, event):
+    common = {"node_id", "distance_cm", "distance_valid", "intrusion", "uptime_ms"}
+    fields = common | ({"event_type"} if event else
+                       {"temp", "gps_valid", "latitude", "longitude"})
+    if not isinstance(data, dict) or set(data) != fields or data["node_id"] != "node-02":
+        raise ValueError("invalid Arduino fields or node_id")
+    if topic != "elephant/node-02/" + ("events" if event else "telemetry"):
+        raise ValueError("Arduino topic mismatch")
+    if not _is_int(data["uptime_ms"]) or not 0 <= data["uptime_ms"] <= 4294967295:
+        raise ValueError("invalid Arduino uptime")
+    for key in ("distance_valid", "intrusion"):
+        if not isinstance(data[key], bool):
+            raise ValueError(f"{key} must be boolean")
+    if data["distance_valid"]:
+        if not _arduino_number(data["distance_cm"], 2, 200):
+            raise ValueError("invalid Arduino distance")
+    elif data["distance_cm"] is not None:
+        raise ValueError("invalid distance must be null")
+    if event:
+        kind = data["event_type"]
+        if kind == "intrusion_started":
+            if not (data["intrusion"] and data["distance_valid"]):
+                raise ValueError("intrusion_started requires valid distance and intrusion")
+        elif kind == "intrusion_cleared":
+            if data["intrusion"]:
+                raise ValueError("intrusion_cleared requires intrusion=false")
+        else:
+            raise ValueError("unsupported Arduino event")
+    else:
+        if data["temp"] is not None and not _arduino_number(data["temp"], -40, 80):
+            raise ValueError("invalid temperature")
+        if not isinstance(data["gps_valid"], bool):
+            raise ValueError("gps_valid must be boolean")
+        for key, low, high in (("latitude", -90, 90), ("longitude", -180, 180)):
+            if data["gps_valid"]:
+                if not _arduino_number(data[key], low, high):
+                    raise ValueError("invalid GPS coordinates")
+            elif data[key] is not None:
+                raise ValueError("invalid GPS coordinates must be null")
+
+
+def _store_arduino(con, data, topic, *, event):
+    validate_arduino(data, topic, event=event)
+    now = utc_now()
+    with con:
+        if event:
+            con.execute("""
+                INSERT INTO arduino_events(node_id,event_type,uptime_ms,distance_cm,
+                    distance_valid,intrusion,received_at_utc,original_json)
+                VALUES (?,?,?,?,?,?,?,?)
+            """, (data["node_id"], data["event_type"], data["uptime_ms"],
+                  data["distance_cm"], int(data["distance_valid"]), int(data["intrusion"]),
+                  now, json.dumps(data, sort_keys=True, allow_nan=False)))
+        con.execute("""
+            INSERT INTO nodes(node_id,last_seen_utc,mqtt_status,intrusion,pir_motion,
+                              distance_cm,distance_valid)
+            VALUES (?,?,'online',?,NULL,?,?)
+            ON CONFLICT(node_id) DO UPDATE SET last_seen_utc=excluded.last_seen_utc,
+                mqtt_status='online', intrusion=excluded.intrusion,pir_motion=NULL,
+                distance_cm=excluded.distance_cm,distance_valid=excluded.distance_valid
+        """, (data["node_id"], now, int(data["intrusion"]), data["distance_cm"],
+              int(data["distance_valid"])))
+        if not event:
+            con.execute("""
+                UPDATE nodes SET temp=?,latitude=?,longitude=?,gps_valid=?
+                WHERE node_id=?
+            """, (data["temp"], data["latitude"], data["longitude"],
+                  int(data["gps_valid"]), data["node_id"]))
+    if event:
+        LOG.info("stored Arduino event: %s", data["event_type"])
+
+
 def on_message_factory(con: sqlite3.Connection):
     """Paho on_message callback; no ACK if validation or storage fails."""
     def on_message(client, userdata, msg):
@@ -201,7 +299,10 @@ def on_message_factory(con: sqlite3.Connection):
             if not isinstance(msg.payload, (bytes, bytearray)) or len(msg.payload) > 4096:
                 raise ValueError("MQTT payload exceeds supported size")
             topic = msg.topic
-            if topic.startswith("elephant/") and topic.endswith("/events"):
+            if topic in ("elephant/node-02/events", "elephant/node-02/telemetry"):
+                _store_arduino(con, json.loads(msg.payload), topic,
+                               event=topic.endswith("/events"))
+            elif topic.startswith("elephant/") and topic.endswith("/events"):
                 event = json.loads(msg.payload)
                 store_event(con, event, topic)
                 # ACK idempotent replays too: database record is already committed.
