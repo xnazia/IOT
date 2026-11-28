@@ -1,0 +1,15 @@
+[Unit]
+Description=Elephant Detection Dashboard API
+After=network.target elephant-gateway.service
+
+[Service]
+Type=simple
+User=iotlabpi7
+WorkingDirectory=/home/iotlabpi7/elephant-gateway
+EnvironmentFile=/home/iotlabpi7/.config/elephant-gateway/receiver.env
+ExecStart=/home/iotlabpi7/elephant-gateway/.venv/bin/python /home/iotlabpi7/elephant-gateway/src/dashboard_api.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

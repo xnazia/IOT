@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ESP32 Node Event v2 — Real-time PIR and US-100",
+  "description": "PIR and US-100 state-change events queued as NDJSON in LittleFS. Continuous LIVE Serial Monitor lines are diagnostics, not stored events. A potential intrusion begins when held PIR motion coincides with two valid 2–200 cm ultrasonic readings. No LED, ML or gateway transport.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "event_id", "node_id", "boot_id", "sequence",
+    "event_type", "uptime_ms", "pir_motion", "distance_cm",
+    "distance_valid", "intrusion"
+  ],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "event_id": { "type": "string", "minLength": 1 },
+    "node_id": { "type": "string", "minLength": 1 },
+    "boot_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "event_type": {
+      "enum": ["node_started", "pir_motion_started", "pir_motion_ended", "intrusion_started", "intrusion_cleared"]
+    },
+    "uptime_ms": { "type": "integer", "minimum": 0 },
+    "pir_motion": { "type": "boolean" },
+    "distance_cm": { "type": ["number", "null"], "minimum": 2, "maximum": 200 },
+    "distance_valid": { "type": "boolean" },
+    "intrusion": { "type": "boolean" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "distance_valid": { "const": false } }, "required": ["distance_valid"] },
+      "then": { "properties": { "distance_cm": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "distance_valid": { "const": true } }, "required": ["distance_valid"] },
+      "then": { "properties": { "distance_cm": { "type": "number" } } }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "intrusion_started" } }, "required": ["event_type"] },
+      "then": {
+        "properties": {
+          "intrusion": { "const": true }, "pir_motion": { "const": true }, "distance_valid": { "const": true }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "intrusion_cleared" } }, "required": ["event_type"] },
+      "then": { "properties": { "intrusion": { "const": false } } }
+    }
+  ]
+}

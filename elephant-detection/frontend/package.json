@@ -1,0 +1,15 @@
+{
+  "name": "ELEPHANTDETECTION-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline-first farm perimeter monitoring frontend",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "start": "node dev-server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

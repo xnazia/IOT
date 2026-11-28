@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161719">
+  <meta name="description" content="ELEPHANTDETECTION field sensor dashboard">
+  <title>ELEPHANTDETECTION — Perimeter monitoring</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l5-6"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="13" width="18" height="8" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h7M11 17h7"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 8a8 8 0 0 0-14-2L4 8m0-5v5h5M4 16a8 8 0 0 0 14 2l2-2m0 5v-5h-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.8 19a1.2 1.2 0 0 0 1.1 1.8h16.2a1.2 1.2 0 0 0 1.1-1.8L12 3Z"/><path d="M12 9v5m0 3h.01"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><path d="M8 16a5 5 0 0 1 0-8m8 8a5 5 0 0 0 0-8M5 19a9 9 0 0 1 0-14m14 14a9 9 0 0 0 0-14M12 11v10"/><circle cx="12" cy="9" r="2"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="6" width="18" height="12" rx="2"/><path d="M22 10v4M6 10h9"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10m-7 6h4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol>
+  </svg>
+  <div class="app">
+    <header class="header">
+      <div class="header-inner">
+        <a href="#overview" class="brand" aria-label="ELEPHANTDETECTION dashboard home">
+          <span class="brand-mark" aria-hidden="true">ED</span>
+          <span class="brand-name">ELEPHANT<span>DETECTION</span></span>
+        </a>
+        <nav class="top-nav" aria-label="Dashboard sections">
+          <a class="nav-link active" href="#overview">Overview</a>
+          <a class="nav-link" href="#coverage">Live map</a>
+          <a class="nav-link" href="#nodes">Nodes</a>
+          <a class="nav-link" href="#activity">Activity</a>
+          <a class="nav-link" href="#events">Alerts</a>
+        </nav>
+        <div class="header-actions">
+          <span id="sourceBadge" class="source-pill">PREVIEW DATA</span>
+          <span class="header-clock" title="Your device’s local time (automatically detected)"><svg class="icon"><use href="#i-clock"/></svg><span id="localClock">--:--:--</span><small id="localTimezoneLabel">LOCAL</small></span>
+          <button id="notificationButton" class="icon-btn notification" aria-label="Go to alerts" title="Alerts"><svg class="icon"><use href="#i-bell"/></svg><span class="notification-count" id="notificationCount" hidden>0</span></button>
+          <button id="openSettings" class="icon-btn settings-trigger" aria-label="Open settings" title="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container" id="overview">
+      <div class="page-intro">
+        <div class="intro-copy"><p class="eyebrow"><span class="eyebrow-dash"></span> FIELD MONITORING / <span id="siteCountry" aria-live="polite">LOCATING…</span><button type="button" id="retryCountry" class="country-refresh" title="Detect current country again (requires browser location permission)" aria-label="Refresh current country"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button></p><h1>Perimeter monitoring<span class="accent-dot">.</span></h1><div class="intro-meta"><span><svg class="icon"><use href="#i-pin"/></svg><strong id="siteName">Pilot Farm</strong></span><span class="meta-sep"></span><span id="lastSync">Last refreshed —</span></div></div>
+        <div class="intro-actions"><button class="button button-secondary" id="refreshButton"><svg class="icon"><use href="#i-refresh"/></svg>Refresh</button><button class="button button-primary" id="exportButton"><svg class="icon"><use href="#i-download"/></svg>Export events</button></div>
+      </div>
+      <div class="connection-notice" id="connectionNotice" role="status" hidden></div>
+      <section class="kpi-grid" id="kpiGrid" aria-label="Network summary" aria-live="polite"></section>
+
+      <div class="primary-grid">
+        <section class="panel map-panel" id="coverage" aria-labelledby="mapHeading">
+          <div class="panel-heading"><div><p class="overline">01 / FIELD VIEW</p><h2 id="mapHeading">Detection coverage</h2><p class="muted caption-line">OpenStreetMap · sensor positions with GPS coordinates</p></div><div class="map-actions"><span class="subtle-chip" id="mappedCount">0 GPS pins</span><button class="small-icon-btn" id="centerMap" title="Center map on site or visible nodes" aria-label="Center map"><svg class="icon"><use href="#i-target"/></svg></button></div></div>
+          <div class="map-wrap"><div id="liveMap" role="application" aria-label="Interactive OpenStreetMap showing sensor nodes with geographic coordinates"></div><div id="mapUnavailable" class="map-unavailable" hidden><svg class="icon"><use href="#i-map"/></svg><strong>Map library unavailable</strong><span>Connect to a network or host Leaflet locally. The node table remains available below.</span></div><div class="map-overlay top"><span class="map-overlay-dot"></span><span id="mapOverlayLabel">GPS positions</span></div><button class="map-overlay bottom" id="mapLocationHint" type="button">Set farm coordinates in Settings <svg class="icon"><use href="#i-arrow"/></svg></button></div>
+          <div class="map-foot"><div class="legend"><span><i class="dot dot-green"></i>Online</span><span><i class="dot dot-red"></i>Triggered</span><span><i class="dot dot-gray"></i>Offline</span></div><span class="foot-muted" id="unmappedCount">0 without GPS</span></div>
+        </section>
+        <section class="panel inspect-panel" aria-labelledby="inspectHeading">
+          <div class="panel-heading inspect-heading"><div><p class="overline">02 / NODE INSPECTOR</p><h2 id="inspectHeading">Selected node</h2></div><span class="tiny-badge" id="nodeNumber">—</span></div>
+          <div id="nodeInspector" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <section class="panel registry-panel" id="nodes" aria-labelledby="nodeHeading">
+        <div class="panel-heading"><div><p class="overline">03 / SENSOR NETWORK</p><h2 id="nodeHeading">Detection nodes <span class="heading-count" id="registryCount">00</span></h2><p class="muted caption-line">Connected devices, positions and latest measurements</p></div><div class="table-controls"><label class="search-field"><svg class="icon"><use href="#i-search"/></svg><input id="nodeSearch" type="search" placeholder="Search node or location" autocomplete="off" aria-label="Search detection nodes"></label><button id="downloadNodes" class="small-icon-btn" title="Download nodes CSV" aria-label="Download nodes CSV"><svg class="icon"><use href="#i-download"/></svg></button></div></div>
+        <div class="table-scroll"><table class="node-table"><thead><tr><th>NODE / LOCATION</th><th>STATUS</th><th>LAST REPORT</th><th>PIR</th><th>PROXIMITY</th><th>BATTERY</th><th>RSSI</th><th>MAP</th></tr></thead><tbody id="nodesBody"></tbody></table></div>
+      </section>
+
+      <div class="insights-grid">
+        <section class="panel activity-panel" id="activity" aria-labelledby="activityHeading"><div class="panel-heading"><div><p class="overline">04 / EVENT SIGNAL</p><h2 id="activityHeading">Motion activity</h2><p class="muted caption-line">PIR activations · reporting interval</p></div><div class="segmented" role="group" aria-label="Activity chart period"><button class="segment" data-range="6h">6H</button><button class="segment active" data-range="24h">24H</button><button class="segment" data-range="7d">7D</button></div></div><div id="activityChart" class="activity-chart" role="img" aria-label="Motion activity line chart"></div><div class="chart-foot"><span><i class="dot dot-green"></i> Motion triggers</span><span id="chartCaption">Last 24 hours</span></div></section>
+        <section class="panel network-panel" id="system" aria-labelledby="networkHeading"><div class="panel-heading"><div><p class="overline">05 / EDGE NETWORK</p><h2 id="networkHeading">Network health</h2><p class="muted caption-line">Local services and message delivery</p></div><span id="gatewayBadge" class="status-tag">—</span></div><div id="networkHealth" class="network-details"></div></section>
+      </div>
+
+      <section class="panel events-panel" id="events" aria-labelledby="eventsHeading"><div class="panel-heading"><div><p class="overline">06 / OPERATIONS</p><h2 id="eventsHeading">Alerts &amp; events <span class="heading-count" id="eventsCount">00</span></h2><p class="muted caption-line">Review and acknowledge recorded sensor events</p></div><div class="events-tools"><div class="segmented" role="group" aria-label="Filter event list"><button class="segment active" data-event-filter="all">All</button><button class="segment" data-event-filter="alert">Alerts</button><button class="segment" data-event-filter="motion">Motion</button><button class="segment" data-event-filter="system">System</button></div><button id="downloadEvents" class="small-icon-btn" title="Export events" aria-label="Export events"><svg class="icon"><use href="#i-download"/></svg></button></div></div><div id="eventList" class="event-list"></div></section>
+      <footer class="footer"><span>ELEPHANTDETECTION <span class="footer-dot">·</span> Field operations</span><span>GPS pin positions reflect configured or reported coordinates.</span></footer>
+    </main>
+  </div>
+
+  <dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsHeading"><form id="settingsForm" class="settings-content" novalidate>
+    <div class="settings-top"><div><p class="overline">SYSTEM CONFIGURATION</p><h2 id="settingsHeading">Dashboard settings</h2></div><button type="button" id="closeSettings" class="icon-btn" aria-label="Close settings"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="settings-tabs" role="tablist" aria-label="Settings sections"><button type="button" class="settings-tab active" role="tab" aria-selected="true" id="settingsTabConnection" aria-controls="settingsPanelConnection" data-settings-tab="connection">Connection</button><button type="button" class="settings-tab" role="tab" aria-selected="false" id="settingsTabMap" aria-controls="settingsPanelMap" data-settings-tab="map">Map &amp; locations</button></div>
+    <div id="settingsPanelConnection" class="settings-page" role="tabpanel" aria-labelledby="settingsTabConnection">
+      <p class="settings-help">Choose the source of sensor readings and how frequently the dashboard checks for updates.</p>
+      <fieldset class="mode-fieldset"><legend>Data source</legend><label class="mode-card"><input type="radio" name="dataMode" value="demo"><span><strong>Sample preview</strong><small>Illustrative values for local UI testing</small></span></label><label class="mode-card"><input type="radio" name="dataMode" value="live"><span><strong>Gateway API</strong><small>Raspberry Pi MQTT + SQLite gateway</small></span></label></fieldset>
+      <label for="apiBase" class="field-label">API base URL</label><input id="apiBase" class="field-input" type="url" placeholder="Same origin, or http://raspberrypi.local:8765" spellcheck="false" autocomplete="url"><p class="field-hint">Leave empty when frontend and backend use the same host. Python gateway exposes GET /api/dashboard and WebSocket /api/ws.</p>
+      <label for="pollInterval" class="field-label">Refresh interval</label><select id="pollInterval" class="field-input"><option value="5000">Every 5 seconds</option><option value="15000">Every 15 seconds</option><option value="30000">Every 30 seconds</option><option value="60000">Every 60 seconds</option></select>
+      <button type="button" id="testConnection" class="button button-secondary test-btn"><svg class="icon"><use href="#i-refresh"/></svg>Test connection</button>
+    </div>
+    <div id="settingsPanelMap" class="settings-page" role="tabpanel" aria-labelledby="settingsTabMap" hidden>
+      <p class="settings-help">Add verified coordinates to show actual pins. Nodes without GPS remain visible in the registry. Changes here are stored in this browser only.</p>
+      <p class="settings-help">The header country is detected separately from your browser location, with permission, and does not move the farm or its sensor pins. A country-only lookup sends rounded coordinates to OpenStreetMap Nominatim. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.</p>
+      <div class="two-fields"><div><label for="mapLat" class="field-label">Farm centre latitude</label><input id="mapLat" class="field-input" type="number" step="any" min="-90" max="90" placeholder="e.g. -0.50000"></div><div><label for="mapLng" class="field-label">Farm centre longitude</label><input id="mapLng" class="field-input" type="number" step="any" min="-180" max="180" placeholder="e.g. 37.00000"></div></div>
+      <label for="mapZoom" class="field-label">Initial map zoom</label><select id="mapZoom" class="field-input"><option value="7">7 · Regional</option><option value="10">10 · Local</option><option value="13">13 · Farm area</option><option value="15">15 · Close-up</option><option value="17">17 · Field</option></select>
+      <label for="tileUrl" class="field-label">Tile server URL</label><input id="tileUrl" class="field-input" type="text" spellcheck="false" placeholder="https://tile.openstreetmap.org/{z}/{x}/{y}.png"><p class="field-hint">Default: OpenStreetMap public tiles (internet required). For offline deployments, configure your own local tile server and attribution.</p>
+      <label for="tileAttribution" class="field-label">Tile attribution</label><input id="tileAttribution" class="field-input" type="text" spellcheck="false" placeholder="© OpenStreetMap contributors">
+      <div class="placement-title"><strong>Sensor pin overrides</strong><span id="placementCount">0 configured</span></div><div id="placementEditor" class="placement-editor"></div>
+    </div>
+    <div id="settingsMessage" class="settings-message" role="status" aria-live="polite"></div><div class="settings-footer"><button type="button" id="resetSettings" class="button button-text">Reset settings</button><div class="settings-footer-actions"><button type="button" id="cancelSettings" class="button button-secondary">Cancel</button><button type="submit" class="button button-primary">Save settings</button></div></div>
+  </form></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
